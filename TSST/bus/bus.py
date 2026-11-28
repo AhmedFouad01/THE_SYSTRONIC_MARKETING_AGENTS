@@ -23,10 +23,10 @@ LOG = os.path.join(BUS, "log.tsv")
 RUNTIMES = os.path.join(BUS, "runtimes.yaml")
 ROSTER = os.path.join(ROOT, "TSST", "context", "roster.yaml")
 LOCK = os.path.join(BUS, ".lock")
-# Client work is not in git (R42/R48): it is reached in the clone as TSST/brands, a folder link to the
-# client Drive folder. It is the one sanctioned link out of the repo, and it is absent in a git clone / CI.
+# Client work is not in git (R48): TSST/brands is a folder link to the client Drive folder, so it
+# is absent in a git clone / CI. `check` then cannot look at the task files that live there.
 CLIENT_REL = "TSST/brands"
-CLIENT_LINK = os.path.join(ROOT, "TSST", "brands")
+CLIENT_DIR = os.path.join(ROOT, "TSST", "brands")
 CLIENT_SKIP_REASON = "client folders are not in git (R48): TSST/brands is absent in this checkout"
 
 FIELDS = ["id", "title", "kind", "status", "to", "needs", "tier", "team", "skills", "brand", "spec", "read",
@@ -217,14 +217,25 @@ def norm_scope(path, allow_drive=False):
     return '/'.join(parts)
 
 
-def _relative_inside(path, root):
-    """`path` relative to `root` ('/'-separated) when it lies inside it, else None."""
+def resolved_scope(relative):
+    """Resolve literal components before a glob, then return a repo-relative scope.
+
+    Does not enumerate globs. Concrete result paths are resolved again before use.
+    Links can change after validation; this workflow check is not an OS sandbox.
+    """
+    rel = norm_scope(relative)
+    parts = rel.split('/')
+    first_glob = next((i for i, part in enumerate(parts) if any(c in part for c in '*?[')), len(parts))
+    path = os.path.realpath(os.path.join(ROOT, *parts[:first_glob]))
     try:
-        if os.path.normcase(os.path.commonpath([root, path])) != os.path.normcase(root):
-            return None
-    except ValueError:  # different drives
-        return None
-    return os.path.relpath(path, root).replace('\\', '/')
+        inside = os.path.normcase(os.path.commonpath([ROOT, path])) == os.path.normcase(ROOT)
+    except ValueError as exc:
+        raise ValueError('resolved path outside repo: ' + rel) from exc
+    if not inside:
+        raise ValueError('resolved path outside repo: ' + rel)
+    target = os.path.relpath(path, ROOT).replace('\\', '/')
+    suffix = '/'.join(parts[first_glob:])
+    return norm_scope('/'.join(p for p in ('' if target == '.' else target, suffix) if p))
 
 
 def is_client(relative):
@@ -234,31 +245,7 @@ def is_client(relative):
 
 
 def clients_present():
-    return os.path.isdir(CLIENT_LINK)
-
-
-def resolved_scope(relative):
-    """Resolve literal components before a glob, then return a repo-relative scope.
-
-    Does not enumerate globs. Concrete result paths are resolved again before use.
-    Links can change after validation; this workflow check is not an OS sandbox.
-    A path that resolves into the client folders through the TSST/brands link (R42) is
-    returned in its `TSST/brands/...` spelling; every other path out of the repo is refused.
-    """
-    rel = norm_scope(relative)
-    parts = rel.split('/')
-    first_glob = next((i for i, part in enumerate(parts) if any(c in part for c in '*?[')), len(parts))
-    path = os.path.realpath(os.path.join(ROOT, *parts[:first_glob]))
-    target = _relative_inside(path, ROOT)
-    if target is None and clients_present():
-        client_root = os.path.realpath(CLIENT_LINK)
-        sub = _relative_inside(path, client_root)
-        if sub is not None:
-            target = CLIENT_REL if sub == '.' else CLIENT_REL + '/' + sub
-    if target is None:
-        raise ValueError('resolved path outside repo: ' + rel)
-    suffix = '/'.join(parts[first_glob:])
-    return norm_scope('/'.join(p for p in ('' if target == '.' else target, suffix) if p))
+    return os.path.isdir(CLIENT_DIR)
 
 
 def repo_path(relative):

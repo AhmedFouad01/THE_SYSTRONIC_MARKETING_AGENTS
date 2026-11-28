@@ -76,14 +76,6 @@ CLIENTS_PRESENT = os.path.isdir(P(BRANDS))
 # A link whose target cannot be reached (Drive not mounted) is a broken workspace, not a clean clone.
 CLIENTS_LINK_BROKEN = os.path.lexists(P(BRANDS)) and not CLIENTS_PRESENT
 SKIP_REASON = "client folders are not in git (R48): TSST/brands is absent in this checkout"
-# Products have their own repos (R48). A pointer written `<repo>:<path>` names a file there; it can
-# never be checked from this repo, on any machine.
-OTHER_REPOS = ("tsst-crm",)
-OTHER_REPO_REASON = "the file is in another repo (R48: products have their own repos)"
-
-
-def other_repo(pointer):
-    return ":" in pointer and pointer.split(":", 1)[0] in OTHER_REPOS
 
 
 def is_client(rel_path):
@@ -207,10 +199,9 @@ def check(group, name, ok, detail=""):
     RESULTS.append((group, name, bool(ok), detail))
 
 
-def skip(group, name, reason=SKIP_REASON):
-    """A check that cannot run here (by default: it reads client files and this checkout has none).
-    Never counted as passed."""
-    RESULTS.append((group, name, None, reason))
+def skip(group, name):
+    """A check that reads client files, in a checkout without them. Never counted as passed."""
+    RESULTS.append((group, name, None, SKIP_REASON))
 
 
 def client_check(group, name, ok, detail=""):
@@ -236,7 +227,7 @@ def structural(portfolio):
     client_check("structural", "brand folders complete", not missing, ", ".join(missing))
 
     # Pointers into the client folders are checked only where those folders are; the rest always.
-    bad, bad_client, n_repo, n_client, elsewhere = [], [], 0, 0, []
+    bad, bad_client, n_repo, n_client = [], [], 0, 0
     for bid, b in brands.items():
         ptrs = [b.get("memory")]
         for pid, pr in (b.get("projects") or {}).items():
@@ -244,9 +235,7 @@ def structural(portfolio):
         for ptr in ptrs:
             if not ptr:
                 continue
-            if other_repo(ptr):
-                elsewhere.append(f"{bid}:{ptr.split(' ', 1)[0]}")
-            elif is_client(ptr):
+            if is_client(ptr):
                 n_client += 1
                 if CLIENTS_PRESENT and not os.path.exists(P(ptr)):
                     bad_client.append(f"{bid}:{ptr}")
@@ -257,9 +246,6 @@ def structural(portfolio):
     check("structural", f"portfolio checkpoint/memory paths exist: in git ({n_repo})", not bad, ", ".join(bad))
     client_check("structural", f"portfolio checkpoint/memory paths exist: client folders ({n_client})",
                  not bad_client, ", ".join(bad_client))
-    if elsewhere:
-        skip("structural", f"portfolio checkpoint/memory paths exist: other repos ({len(elsewhere)}: "
-                           f"{', '.join(elsewhere)})", OTHER_REPO_REASON)
 
     # backticked repo paths
     files = (
@@ -794,23 +780,17 @@ def main():
     skipped = [r for r in RESULTS if r[2] is None]
     ran = len(RESULTS) - len(skipped)
     print(f"\n{ran - len(failed)}/{ran} checks passed" + (f", {len(failed)} FAILED" if failed else ""))
-    reasons = []
-    for r in skipped:
-        if r[3] not in reasons:
-            reasons.append(r[3])
-    for reason in reasons:
-        n = sum(1 for r in skipped if r[3] == reason)
-        print(f"{n} check{'s' if n != 1 else ''} SKIPPED: {reason}")
-    if SKIP_REASON in reasons:
+    if skipped:
+        print(f"{len(skipped)} checks SKIPPED: {SKIP_REASON}")
         print("  run on a workstation with the client folders for the full set")
-    elif CLIENTS_PRESENT:
-        print("client folders present: every check that reads them ran")
+    else:
+        print("0 checks skipped: client folders present, every check ran")
     if os.environ.get("GITHUB_ACTIONS"):
         # one line on the run page, so a green run never hides what it could not check
         level = "error" if failed else ("warning" if skipped else "notice")
         print(f"::{level} title=TSST spine validator::{ran - len(failed)}/{ran} checks passed, "
               f"{len(failed)} failed, {len(skipped)} skipped"
-              + (f" ({'; '.join(reasons)})" if skipped else ""))
+              + (f" ({SKIP_REASON})" if skipped else ""))
     return 1 if failed else 0
 
 
