@@ -1,7 +1,7 @@
 # Dash sprint: release plan 2 (proposal, 2026-11-28)
 
 Status: **proposal. Nothing is deployed.** Every step below needs Ahmed's own word in chat, on its day, naming the commit.
-Live = `6a28ba3` (`main`, migrations up to 035; as recorded on the board). Everything built sits on `next` = `7a9a7ee` (348 commits ahead; migrations 036, 037, 038; the new deploy script of F-09).
+Live = `6a28ba3` (`main`, migrations up to 035; as recorded on the board). Everything built sits on `next` = `03d60b7` (since PR #100, the runbook update, was merged on 2026-11-28; it was `7a9a7ee` when this plan was first written; migration files unchanged; migrations 036, 037, 038; the new deploy script of F-09).
 How a deploy and a rollback run is `docs/RUNBOOK.md` in the product repo, sections 4 and 5. This file says only what is specific to this release.
 Reviewed once by an independent reader against the script, the runbook and git (2026-11-28): three blockers and a list of wrong statements, all taken in below.
 
@@ -25,9 +25,9 @@ One part per night in the quiet hours (Cairo 01:00 to 06:00, decision 11), a day
 | **0** | `main` + the 8 files of F-09 (a small new branch from `main`) | the new deploy script, the read-only migration status, the runbook. **Nothing a user sees.** | none | 035 |
 | **E** | a new merge of `next` at `244edfc` (where PR #88 landed in `next`) | F-06, F-07, all of S4 (Home, Week, Tasks, the job page, Review, makers and review order, Settings, the new-job dialog), F-08 (the client header band) | **036, 037** | 037 |
 | **F** | a new merge of `next` at `ff2add3` (where PR #94 landed) | all of S5: goal and results on the campaign page, the client report (switch off for every client), My requests and the billing facts on the client Home | **038** | 038 |
-| **G** | a new merge of `next`'s tip at that time (today `7a9a7ee`) | S6: the Work calendar, the WhatsApp share link and the sign-in return, the docs | none | 038 |
+| **G** | a new merge of `next`'s tip at that time (today `03d60b7`) | S6: the Work calendar, the WhatsApp share link and the sign-in return, the docs | none | 038 |
 
-Checked today by a dry run in a throwaway local worktree (nothing pushed; the worktree is removed): step 0's tree passes typecheck and 72 tests in three files (the deploy script's, the status mode's, the migration runner's); the three merges that follow are clean; after E and after F the tree differs from that `next` commit only in the 8 F-09 files; after G the tree is identical to `7a9a7ee`. If `next` moves before G (work item 2 moves it), the dry run of G is repeated on the new tip.
+Checked today by a dry run in a throwaway local worktree (nothing pushed; the worktree is removed): step 0's tree passes typecheck and 72 tests in three files (the deploy script's, the status mode's, the migration runner's); the three merges that follow are clean; after E and after F the tree differs from that `next` commit only in the 8 F-09 files; after G the tree is identical to `next`'s tip. The dry run was repeated on `03d60b7` after PR #100 was merged, with the same result (step 0 then carries the updated runbook). If `next` moves again before G, the dry run of G is repeated.
 The pull requests into `main` are opened **one at a time**: the script stops while a ready pull request into `main` is open.
 
 ### Why step 0 exists
@@ -99,7 +99,7 @@ Not provable by any of this: Safari and other phones than the one used; nothing 
 After each night, the same day: the release name, the pre-deploy dump's name, the smoke result and what the first start cost go on the board (`BOARD.md`, Deploy table).
 
 ## Work that must be done before step 0 (each needs Ahmed's word)
-1. **In review: PR #100 into `next`** (opened 2026-11-28, not merged; two readers and a second round). **Write the rehearsal's answer into the runbook** (section 5, "Decide first", item 3 still says "not verified ... assume it does not and use form (b)"), add the warning about `--rollback` after a failed migration (section 4 and section 9 do not have it), then a whole read-through of the runbook. A docs pull request into `next`. **First**, because step 0 ships the runbook and the nights should not run on a runbook that contradicts this plan.
+1. **DONE 2026-11-28: PR #100 merged into `next` (`03d60b7`), Ahmed's word "ادمج #100"** (two readers and a second round; the second round's fixes were not read a third time). It was: **write the rehearsal's answer into the runbook** (section 5, "Decide first", item 3 still says "not verified ... assume it does not and use form (b)"), add the warning about `--rollback` after a failed migration (section 4 and section 9 do not have it), then a whole read-through of the runbook. A docs pull request into `next`. **First**, because step 0 ships the runbook and the nights should not run on a runbook that contradicts this plan.
 2. **Build step 0**: a branch from `main` with the 8 F-09 files (the runbook from `next`'s tip after item 1), the full check list on it, a pull request into `main`. Small; the code is reviewed (two rounds, PR #99).
 3. **The off-server pull works again** (Ahmed's machine, or run from the Mac with his word).
 4. **The second rehearsal**, before step E.
