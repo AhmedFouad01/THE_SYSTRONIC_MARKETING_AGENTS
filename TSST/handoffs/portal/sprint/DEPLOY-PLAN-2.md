@@ -100,7 +100,7 @@ After each night, the same day: the release name, the pre-deploy dump's name, th
 
 ## Work that must be done before step 0 (each needs Ahmed's word)
 1. **DONE 2026-11-28: PR #100 merged into `next` (`03d60b7`), Ahmed's word "ادمج #100"** (two readers and a second round; the second round's fixes were not read a third time). It was: **write the rehearsal's answer into the runbook** (section 5, "Decide first", item 3 still says "not verified ... assume it does not and use form (b)"), add the warning about `--rollback` after a failed migration (section 4 and section 9 do not have it), then a whole read-through of the runbook. A docs pull request into `next`. **First**, because step 0 ships the runbook and the nights should not run on a runbook that contradicts this plan.
-2. **Build step 0**: a branch from `main` with the 8 F-09 files (the runbook from `next`'s tip after item 1), the full check list on it, a pull request into `main`. Small; the code is reviewed (two rounds, PR #99).
+2. **BUILT 2026-11-28: PR #101 into `main`** (branch `release/step-0-deploy-script`, head `ae4865c`; Ahmed's word "ابني ليلة 0"). **Not merged, not deployed.** The runbook's whole check list is green on that commit (full suite 819 passed, 1 skipped; web 282). The merge needs his word, and then the list is run again on the merge commit before the night. It was: build step 0: a branch from `main` with the 8 F-09 files (the runbook from `next`'s tip after item 1), the full check list on it, a pull request into `main`. Small; the code is reviewed (two rounds, PR #99).
 3. **The off-server pull works again** (Ahmed's machine, or run from the Mac with his word).
 4. **The second rehearsal**, before step E.
 
