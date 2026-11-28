@@ -52,6 +52,19 @@ ID_RE = re.compile(r"[A-Z][A-Z0-9-]{1,31}")   # no separators or dots: ids are n
 MAX_NOTE = 200          # chars per note/progress line
 MAX_TASK_BYTES = 2048   # a task envelope stays small
 MAX_OUT_BYTES = 4096    # a result/review file stays small
+# Client work left git on 2026-10-17 (R48): `TSST/brands` is a folder link on a workstation and
+# absent in a git clone / CI. There, `check` cannot see specs, results or resolved scopes under it:
+# those are counted in SKIPPED (reported, never counted as passed) instead of failing as "not found".
+BRANDS_REL = "TSST/brands"
+CLIENTS = os.path.isdir(os.path.join(ROOT, *BRANDS_REL.split("/")))
+SKIPPED = []
+
+
+def client_absent(path):
+    if CLIENTS or not isinstance(path, str):
+        return False
+    p = path.replace("\\", "/").strip("/")
+    return p == BRANDS_REL or p.startswith(BRANDS_REL + "/")
 
 
 # ------------------------------------------------------------------ tiny YAML subset
@@ -779,7 +792,12 @@ def task_errors(t):
     if t.get("status") not in STATUSES:
         e.append(f"{tid}: bad status")
     spec = (t.get("spec") or "").split("#", 1)[0]
-    if spec:
+    for p in [*scope_items(t.get("read", [])), *scope_items(t.get("write", []))]:
+        if client_absent(p):  # lexical checks below still run; the resolved target cannot be seen here
+            SKIPPED.append(f"{tid}: scope {p}")
+    if client_absent(spec):
+        SKIPPED.append(f"{tid}: spec {spec}")
+    elif spec:
         try:
             if not os.path.exists(repo_path(spec)):
                 e.append(f"{tid}: spec not found {spec}")
@@ -874,7 +892,9 @@ def check_all():
             errs.append(f"task id/file mismatch: {t.get('id')!r}")
             continue
         errs += task_errors(t)
-        if t["status"] in ("done", "closed"):
+        if t["status"] in ("done", "closed") and client_absent(t.get("result")):
+            SKIPPED.append(f"{t['id']}: result {t.get('result')}")
+        elif t["status"] in ("done", "closed"):
             try:
                 _, result_path = validated_result(t, t.get('result'))
                 if not os.path.isfile(result_path):
@@ -907,6 +927,9 @@ def cmd_check(a):
         print("WARN " + w)
     for e in errs:
         print("FAIL " + e)
+    if SKIPPED:
+        print(f"SKIP {len(SKIPPED)} spec/scope/result path(s) under {BRANDS_REL} not checked "
+              "(client folders are not in git, R48); they are checked where the folders are present")
     print("bus OK" if not errs else f"bus FAILED ({len(errs)})")
     sys.exit(1 if errs else 0)
 

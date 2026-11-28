@@ -19,13 +19,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # Client folders (TSST/brands) are not in git (R48): checks that need them print SKIP with
+      # the reason. Every step runs even after a red one, so each step's own state is visible;
+      # the job stays red if any step fails.
       - name: Spine validator
         run: python TSST/context/tests/validate_spine.py
       - name: Bus regression tests
+        if: ${{ !cancelled() }}
         run: python TSST/context/tests/test_bus.py
       - name: Bus queue check
+        if: ${{ !cancelled() }}
         run: python TSST/bus/bus.py check
       - name: Context OS reference tests
+        if: ${{ !cancelled() }}
         run: |
           for d in TSST/context_os/reference/*/; do
             echo "== $d"

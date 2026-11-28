@@ -64,6 +64,25 @@ def size(rel_path):
     return os.path.getsize(P(rel_path))
 
 
+# Client work left git on 2026-10-17 (R48). On a workstation `TSST/brands` is a folder link to the
+# Drive client folders (R42); in a git clone / CI it does not exist. Checks that need client files
+# then report SKIP with the reason: never PASS, never a crash. With the folders present every
+# check runs.
+BRANDS = "TSST/brands"
+CLIENTS = os.path.isdir(P(BRANDS))
+SKIP_REASON = ("TSST/brands link is broken (Drive not mounted?)" if os.path.islink(P(BRANDS))
+               else "client folders are not in git, R48")
+
+
+def is_client(tok):
+    return tok == BRANDS or tok.startswith(BRANDS + "/")
+
+
+def read_client(rel_path):
+    """Text of a client file, "" when it is missing (the calling check then fails; no crash)."""
+    return read(rel_path) if os.path.isfile(P(rel_path)) else ""
+
+
 # ---------------------------------------------------------------- YAML loading
 def _strip_comment(line):
     out, q = [], None
@@ -171,34 +190,54 @@ def is_text_spine(path):
 
 
 # ---------------------------------------------------------------- results
-RESULTS = []  # (group, name, ok, detail)
+RESULTS = []  # (group, name, "PASS" | "FAIL" | "SKIP", detail)
 
 
 def check(group, name, ok, detail=""):
-    RESULTS.append((group, name, bool(ok), detail))
+    RESULTS.append((group, name, "PASS" if ok else "FAIL", detail))
+
+
+def skip(group, name):
+    RESULTS.append((group, name, "SKIP", SKIP_REASON))
+
+
+def split_check(group, name, ok, detail="", client_part=""):
+    """A check that covers git files and client files. Client folders present: one row, as always.
+    Absent: the git part still runs and is judged; the client part gets its own SKIP row."""
+    if CLIENTS:
+        check(group, name, ok, detail)
+    else:
+        check(group, name + " [git part]", ok, detail)
+        skip(group, name + f" [client part: {client_part}]")
 
 
 # ---------------------------------------------------------------- 1. structural
 def structural(portfolio):
     brands = portfolio["brands"]
-    missing = []
-    for bid in brands:
-        for sub in ("brand.md", "rules.md", "scope.md", "status.md", "memory/source.md"):
-            if not os.path.isfile(P(f"TSST/brands/{bid}/{sub}")):
-                missing.append(f"{bid}/{sub}")
-        if not os.path.isdir(P(f"TSST/brands/{bid}/projects")):
-            missing.append(f"{bid}/projects/")
-    check("structural", "brand folders complete", not missing, ", ".join(missing))
+    if CLIENTS:
+        missing = []
+        for bid in brands:
+            for sub in ("brand.md", "rules.md", "scope.md", "status.md", "memory/source.md"):
+                if not os.path.isfile(P(f"TSST/brands/{bid}/{sub}")):
+                    missing.append(f"{bid}/{sub}")
+            if not os.path.isdir(P(f"TSST/brands/{bid}/projects")):
+                missing.append(f"{bid}/projects/")
+        check("structural", "brand folders complete", not missing, ", ".join(missing))
+    else:
+        skip("structural", "brand folders complete")
 
-    bad = []
+    bad, n_client = [], 0
     for bid, b in brands.items():
         ptrs = [b.get("memory")]
         for pid, pr in (b.get("projects") or {}).items():
             ptrs += [pr.get("checkpoint"), pr.get("memory")]
         for ptr in ptrs:
-            if ptr and not os.path.exists(P(ptr)):
+            if ptr and not CLIENTS and is_client(ptr):
+                n_client += 1
+            elif ptr and not os.path.exists(P(ptr)):
                 bad.append(f"{bid}:{ptr}")
-    check("structural", "portfolio checkpoint/memory paths exist", not bad, ", ".join(bad))
+    split_check("structural", "portfolio checkpoint/memory paths exist", not bad, ", ".join(bad),
+                f"{n_client} pointers into {BRANDS}")
 
     # backticked repo paths
     files = (
@@ -207,7 +246,7 @@ def structural(portfolio):
         + [f for f in glob.glob(P("TSST/context/*.md"))]
     )
     prefixes = ("TSST/", "CRM_", "REAL_MEMORY/", ".agents/", ".claude/")
-    broken, n_checked = [], 0
+    broken, n_checked, n_client = [], 0, 0
     for f in files:
         if os.path.basename(f).startswith(("bridge-request-", "MORNING_QUESTIONS")):
             # bridge requests list future targets; MORNING_QUESTIONS cite unmerged feature-branch paths
@@ -227,7 +266,10 @@ def structural(portfolio):
                         continue
                     if tok.startswith("CRM_") and "/" not in tok and "." in tok:
                         tok = "CRM_APP/" + tok  # bare doc name in CRM_APP
-                    if tok.startswith(prefixes):
+                    if not CLIENTS and is_client(tok.rstrip("/")):
+                        parent_dir = None
+                        n_client += 1  # a git file pointing into the client folders: cannot be checked here
+                    elif tok.startswith(prefixes):
                         parent_dir = os.path.dirname(tok.rstrip("/"))
                         n_checked += 1
                         # Drive-native stubs: `X.md` may exist only as `X.md.gdoc` (documented)
@@ -241,8 +283,9 @@ def structural(portfolio):
                         n_checked += 1
                         if not os.path.exists(P(f"{parent_dir}/{tok}")):
                             broken.append(f"{rel(f)} -> {parent_dir}/{tok}")
-    check("structural", f"backticked repo paths exist ({n_checked} checked)", not broken,
-          "; ".join(broken[:40]))
+    split_check("structural", f"backticked repo paths exist ({n_checked} checked)", not broken,
+                "; ".join(broken[:40]),
+                f"every .md under {BRANDS}, and {n_client} paths into it from git files")
 
     # skill ids in studio / build maps
     def ids_for(team_file, section_dir_glob, prefix):
@@ -305,11 +348,17 @@ def neutrality():
             for m in re.finditer(pat, txt, re.I):
                 hits.append(f"{rel(f)}:{name}")
                 break
-    check("neutrality", f"no provider model names ({len(targets)} files)", not hits, ", ".join(hits))
+    split_check("neutrality", f"no provider model names ({len(targets)} files)", not hits, ", ".join(hits),
+                f"every file under {BRANDS}")
 
 
 # ---------------------------------------------------------------- 3. isolation
 def isolation():
+    if not CLIENTS:  # all three read only client files
+        skip("isolation", "brand memory/ holds only source.md")
+        skip("isolation", "t-sag/memory has no copied Real Memory files")
+        skip("isolation", "brand spine (router-loaded boot files) < 60 KB")
+        return
     extra = []
     for bdir in glob.glob(P("TSST/brands/*/memory")):
         for n in os.listdir(bdir):
@@ -486,19 +535,25 @@ def router_sim(router, portfolio):
         if not r["clarify"]:
             allf = r["files_to_load"] + r["overhead"]
             r["n"] = len(allf)
-            r["bytes"] = sum(size(f) for f in allf)
-            r["ratio"] = base_b / r["bytes"]
+            # byte accounting needs every file; without the client folders it is not computed
+            r["bytes"] = sum(size(f) for f in allf) if all(os.path.isfile(P(f)) for f in allf) else None
+            r["ratio"] = base_b / r["bytes"] if r["bytes"] else None
         rows.append(r)
         return r
 
+    # A, C and D judge the content of client files (project.md, memory/source.md): SKIP without them.
+    # B and the guards judge routing only (portfolio.yaml + router.yaml, both in git): they always run.
     A = run("A", "كمل CRM")
-    ok = (not A["clarify"] and A["brand"] == "t-sag" and A["project"] == "crm"
-          and A["other_brands_loaded"] == [] and A["tier"] != "DEEP")
-    if ok:
-        pm = read(A["files_to_load"][3])
-        m = re.search(r"## do_not_repeat\s*(.*?)(?:\n## |\Z)", pm, re.S)
-        ok = bool(m) and "UI discovery" in m.group(1)
-    check("router", "A  كمل CRM -> t-sag/crm, do_not_repeat has UI discovery", ok)
+    if CLIENTS:
+        ok = (not A["clarify"] and A["brand"] == "t-sag" and A["project"] == "crm"
+              and A["other_brands_loaded"] == [] and A["tier"] != "DEEP")
+        if ok:
+            pm = read_client(A["files_to_load"][3])
+            m = re.search(r"## do_not_repeat\s*(.*?)(?:\n## |\Z)", pm, re.S)
+            ok = bool(m) and "UI discovery" in m.group(1)
+        check("router", "A  كمل CRM -> t-sag/crm, do_not_repeat has UI discovery", ok)
+    else:
+        skip("router", "A  كمل CRM -> t-sag/crm, do_not_repeat has UI discovery")
 
     B = run("B", "كمل ANVIL")
     ok = (not B["clarify"] and B["brand"] == "anvil" and B["project"] == "switch-pilot"
@@ -507,21 +562,27 @@ def router_sim(router, portfolio):
     check("router", "B  كمل ANVIL -> anvil/switch-pilot, no other brand files", ok)
 
     C = run("C", "اعمل Campaign لـ VILL")
-    ok = (not C["clarify"] and C["brand"] == "vill-studio" and C["team"] == "marketing"
-          and not any(k in f.lower() for f in C["files_to_load"] for k in ("anvil", "yakebda", "crm")))
-    src = read("TSST/brands/vill-studio/memory/source.md") if not C["clarify"] else ""
-    ok = ok and (".gdoc" in src.lower() or "Google-native" in src) and \
-        "SOURCE_UNREADABLE_IN_CURRENT_RUNTIME" in src and "SOURCE_AVAILABLE" in src
-    check("router", "C  Campaign لـ VILL -> vill-studio/marketing, per-runtime source state", ok)
+    if CLIENTS:
+        ok = (not C["clarify"] and C["brand"] == "vill-studio" and C["team"] == "marketing"
+              and not any(k in f.lower() for f in C["files_to_load"] for k in ("anvil", "yakebda", "crm")))
+        src = read_client("TSST/brands/vill-studio/memory/source.md") if not C["clarify"] else ""
+        ok = ok and (".gdoc" in src.lower() or "Google-native" in src) and \
+            "SOURCE_UNREADABLE_IN_CURRENT_RUNTIME" in src and "SOURCE_AVAILABLE" in src
+        check("router", "C  Campaign لـ VILL -> vill-studio/marketing, per-runtime source state", ok)
+    else:
+        skip("router", "C  Campaign لـ VILL -> vill-studio/marketing, per-runtime source state")
 
     D = run("D", "كمل YAKEBDA_MS")
-    ok = not D["clarify"] and D["brand"] == "yakebda-ms" and \
-        not any("akyro" in f.lower() for f in D["files_to_load"]) and D["other_brands_loaded"] == []
-    if ok:
-        src = read("TSST/brands/yakebda-ms/memory/source.md")
-        roots = len(re.findall(r"^\|\s*R\d\s*\|", src, re.M))
-        ok = roots >= 2 and "Authority resolution" in src
-    check("router", "D  كمل YAKEBDA_MS -> yakebda-ms, multi-root + authority rule", ok)
+    if CLIENTS:
+        ok = not D["clarify"] and D["brand"] == "yakebda-ms" and \
+            not any("akyro" in f.lower() for f in D["files_to_load"]) and D["other_brands_loaded"] == []
+        if ok:
+            src = read_client("TSST/brands/yakebda-ms/memory/source.md")
+            roots = len(re.findall(r"^\|\s*R\d\s*\|", src, re.M))
+            ok = roots >= 2 and "Authority resolution" in src
+        check("router", "D  كمل YAKEBDA_MS -> yakebda-ms, multi-root + authority rule", ok)
+    else:
+        skip("router", "D  كمل YAKEBDA_MS -> yakebda-ms, multi-root + authority rule")
 
     E = run("E", "كمل")
     check("router", "E  ambiguous 'كمل' -> clarification, no brand", E["clarify"] and "brand" not in E)
@@ -549,14 +610,18 @@ def source_semantics():
     boot = read("TSST/context/boot.md")
     check("semantics", "boot.md defines the 3 per-runtime source states",
           all(st in boot for st in STATES) and "bridge" in boot.lower())
-    bad = []
-    for b in ("vill-studio", "yakebda-ms"):
-        src = read(f"TSST/brands/{b}/memory/source.md")
-        if "SOURCE_UNREADABLE_IN_CURRENT_RUNTIME" not in src or "MEMORY_SOURCE_UNAVAILABLE" in src:
-            bad.append(b)
-    check("semantics", "gdoc brands use runtime-specific state, not global unavailable", not bad, ", ".join(bad))
-    glob_unknown = [f for f in files_under("TSST/brands", (".md",)) if "UNKNOWN in repo" in read(f)]
-    check("semantics", "no brand state reported as globally UNKNOWN", not glob_unknown, ", ".join(glob_unknown))
+    if CLIENTS:
+        bad = []
+        for b in ("vill-studio", "yakebda-ms"):
+            src = read_client(f"TSST/brands/{b}/memory/source.md")
+            if "SOURCE_UNREADABLE_IN_CURRENT_RUNTIME" not in src or "MEMORY_SOURCE_UNAVAILABLE" in src:
+                bad.append(b)
+        check("semantics", "gdoc brands use runtime-specific state, not global unavailable", not bad, ", ".join(bad))
+        glob_unknown = [f for f in files_under("TSST/brands", (".md",)) if "UNKNOWN in repo" in read(f)]
+        check("semantics", "no brand state reported as globally UNKNOWN", not glob_unknown, ", ".join(glob_unknown))
+    else:
+        skip("semantics", "gdoc brands use runtime-specific state, not global unavailable")
+        skip("semantics", "no brand state reported as globally UNKNOWN")
     gd = [a for a in ("claude", "codex") if "SOURCE_UNREADABLE_IN_CURRENT_RUNTIME" not in read(f"TSST/context/adapters/{a}.md")]
     check("semantics", "filesystem adapters map .gdoc to UNREADABLE_IN_CURRENT_RUNTIME", not gd, ", ".join(gd))
     check("semantics", "chatgpt adapter declares Drive bridge",
@@ -610,7 +675,8 @@ def bus_protocol():
     bus = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(bus)
     errs, _warns = bus.check_all()
-    check("bus", "bus tasks valid (scopes, locks, hashes, sizes)", not errs, "; ".join(errs[:5]))
+    split_check("bus", "bus tasks valid (scopes, locks, hashes, sizes)", not errs, "; ".join(errs[:5]),
+                f"{len(getattr(bus, 'SKIPPED', []))} specs, scopes and results under {BRANDS}")
     boot = read("TSST/context/boot.md")
     check("bus", "boot.md runs the bus check", "TSST/bus/bus.py ls" in boot)
 
@@ -632,16 +698,20 @@ def main():
     bus_protocol()
     rows, base_n, base_b = router_sim(router, portfolio)
 
-    w = max(len(r[1]) for r in RESULTS)
+    if not CLIENTS:
+        print(f"NOTE: {BRANDS} absent ({SKIP_REASON}): checks that need client files are SKIP, not PASS\n")
     print(f"{'RESULT':6} {'GROUP':11} CHECK")
-    for g, n, ok, d in RESULTS:
-        print(f"{'PASS' if ok else 'FAIL':6} {g:11} {n}" + (f"  <-- {d}" if (d and not ok) else ""))
+    for g, n, st, d in RESULTS:
+        print(f"{st:6} {g:11} {n}" + (f"  <-- {d}" if (d and st != "PASS") else ""))
 
     print("\nCold-start cases (files/bytes include boot.md + router.yaml + team.md overhead; bytes, not tokens)")
     print(f"{'case':4} {'brand':13} {'project':14} {'team':10} {'tier':5} {'files':5} {'bytes':6} baseline/pack")
     for r in rows:
         if r["clarify"]:
             print(f"{r['label']:4} CLARIFY ({r['reason']})")
+        elif r["bytes"] is None:
+            print(f"{r['label']:4} {r['brand']:13} {str(r['project']):14} {str(r['team']):10} "
+                  f"{r['tier']:5} {r['n']:5} {'n/a':6} n/a (client files absent)")
         else:
             print(f"{r['label']:4} {r['brand']:13} {str(r['project']):14} {str(r['team']):10} "
                   f"{r['tier']:5} {r['n']:5} {r['bytes']:6} {r['ratio']:.0f}x")
@@ -659,8 +729,11 @@ def main():
         if len(set(NOTES)) > 5:
             print(f"  note: ... +{len(set(NOTES)) - 5} more")
 
-    failed = [r for r in RESULTS if not r[2]]
-    print(f"\n{len(RESULTS) - len(failed)}/{len(RESULTS)} checks passed")
+    failed = [r for r in RESULTS if r[2] == "FAIL"]
+    skipped = [r for r in RESULTS if r[2] == "SKIP"]
+    ran = len(RESULTS) - len(skipped)
+    print(f"\n{ran - len(failed)}/{ran} checks passed" + (
+        f"; {len(skipped)} skipped ({SKIP_REASON})" if skipped else ""))
     return 1 if failed else 0
 
 

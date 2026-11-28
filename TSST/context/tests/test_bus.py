@@ -4,6 +4,7 @@
 Run: python TSST/context/tests/test_bus.py   (never touches the live bus)
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -20,13 +21,15 @@ def setup():
         os.makedirs(os.path.join(bus, d))
     for f in ("bus.py", "runtimes.yaml"):
         shutil.copy(os.path.join(REPO, "TSST", "bus", f), bus)
-    # gemini is retired in the live registry (ADR-004); these protocol tests use it as a generic second runtime
+    # These protocol tests use gemini as a generic second runtime, whatever its live status is
+    # (retired under ADR-004, back as `pilot` since f5c54db, 2026-10-23): force it to available here.
     rp = os.path.join(bus, "runtimes.yaml")
     with open(rp, encoding="utf-8") as fh:
         txt = fh.read()
-    assert "status: retired" in txt
+    txt, n = re.subn(r"(?m)^(gemini:\n(?:  .*\n)*?  status:) *\S+", r"\1 available", txt)
+    assert n == 1, "gemini status line not found in runtimes.yaml"
     with open(rp, "w", encoding="utf-8", newline=NL) as fh:
-        fh.write(txt.replace("status: retired", "status: available"))
+        fh.write(txt)
     os.makedirs(os.path.join(root, "TSST", "context"))
     shutil.copy(os.path.join(REPO, "TSST", "context", "roster.yaml"), os.path.join(root, "TSST", "context"))
     open(os.path.join(bus, "log.tsv"), "w").close()
