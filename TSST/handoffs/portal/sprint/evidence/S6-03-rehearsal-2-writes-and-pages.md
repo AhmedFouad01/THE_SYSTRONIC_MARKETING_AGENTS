@@ -63,3 +63,4 @@ After the writes `next` answered 472 team reads and 857 client reads with no 5xx
 - The server and the cluster are stopped: no postgres process, nothing listening on 3199, no headless browser left, no socket file. The cluster log has one error line, the expected "role exists" of the restore; the app's stderr was empty in every start.
 - The folder (287 MB) is for Ahmed to delete by hand the same day: `rm -rf ~/tsst-rehearsal-2026-11-29.noindex`. The session checks afterwards that it is gone.
 - Nothing from the copy was written outside that folder: this file holds counts, status codes, table, column and route names only.
+- **Checked on 2026-11-29 at 02:10 EET, after Ahmed ran the `rm -rf` himself:** the folder is gone, no folder of that name pattern is left in the home folder, no postgres process, nothing listens on 3199, no headless browser, no dump or answer file in the session's scratch folder.
