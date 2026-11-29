@@ -1,7 +1,7 @@
 # Dash sprint: release plan 2 (two nights; decided 2026-11-29)
 
 Status: **the shape is decided, nothing is deployed.** Ahmed, 2026-11-29: "ليلتين" (to: the release in four nights or two? two). The Lead had recommended four; the two-night form was the plan's named shorter option. Every night below still needs his own word in chat, on its day, naming the commit.
-Live = `6a28ba3` (`main`, migrations up to 035; as recorded on the board). Everything built sits on `next` = `03d60b7` (348 commits ahead of live plus the runbook update of PR #100; migrations 036, 037, 038; the deploy script of F-09).
+Live = `6a28ba3` (`main`, migrations up to 035; as recorded on the board). Everything built sits on `next` = `0177472` (348 commits ahead of live plus the two runbook updates, PR #100 and PR #102; the code is unchanged since `7a9a7ee`; migrations 036, 037, 038; the deploy script of F-09).
 How a deploy and a rollback run is `docs/RUNBOOK.md` in the product repo, sections 4 and 5. This file says only what is specific to this release.
 History of this file: written 2026-11-28 as a four-night proposal; checked by an independent reader against the script, the runbook and git (three blockers and a list of wrong statements, all taken in); rewritten for two nights on 2026-11-29. The four-night table is in git history (`6aa58a6`).
 
@@ -23,9 +23,9 @@ In the quiet hours (Cairo 01:00 to 06:00, decision 11), with at least a day betw
 | Night | `main` becomes | Carries | Migrations | Database after |
 |---|---|---|---|---|
 | **1 (step 0)** | PR #101 merged: `main` + the 8 files of F-09 | the new deploy script, the read-only migration status, the runbook. **Nothing a user sees.** | none | 035 |
-| **2 (the release)** | a new merge of `next`'s tip at that time (today `03d60b7`) | everything else: F-06, F-07, all of S4, F-08, all of S5, S6 (325 files over night 1's tree) | **036, 037, 038** | 038 |
+| **2 (the release)** | a new merge of `next`'s tip at that time (today `0177472`) | everything else: F-06, F-07, all of S4, F-08, all of S5, S6 (325 files over night 1's tree) | **036, 037, 038** | 038 |
 
-Checked by a dry run in a throwaway local worktree (2026-11-29; nothing pushed, the worktree is removed): merging `next` (`03d60b7`) onto the step-0 branch is clean and the result is identical to `next`'s tip. If `next` moves before night 2, the dry run is repeated.
+Checked by a dry run in a throwaway local worktree (2026-11-29; nothing pushed, the worktree is removed): merging `next` (`0177472`, repeated after PR #102 was merged) onto the step-0 branch (`c772275`) is clean and the result is identical to `next`'s tip. If `next` moves before night 2, the dry run is repeated.
 The pull request for night 2 is opened only after night 1 is live and PR #101 is merged: the script stops while a ready pull request into `main` is open.
 
 ### Why night 1 exists
