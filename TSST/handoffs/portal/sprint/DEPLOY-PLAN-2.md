@@ -10,7 +10,7 @@ History of this file: written 2026-11-28 as a four-night proposal; checked by an
 |---|---|
 | 1 Ahmed's word that day | open, per night |
 | 2 a same-day backup | open. **The off-server copy is from 2026-11-20; the pull has not run since 2026-11-21 00:01** |
-| 3 the rehearsal of 036 to 038 | **partly met** (`evidence/S6-03-rehearsal-036-038.md`). Done: restore, the three migrations together, the counts, the schema, the old code on the migrated database (reads). **Not done, though the ticket asks for them:** the pages walked in a browser, the first-start timing; and no write through `next` followed by a read with the old code. See "Second rehearsal" |
+| 3 the rehearsal of 036 to 038 | **met except the first-start timing** (two runs: `evidence/S6-03-rehearsal-036-038.md` and `evidence/S6-03-rehearsal-2-writes-and-pages.md`). Done: restore, the three migrations together, the counts, the schema, the old code on the migrated database, the pages opened in a headless browser (errors counted, nothing looked at), writes through `next` and then night 1's release on the written database. Not possible on the Mac: the first-start time (the brand folders are not here). Not done: the suite's database tests on the copy; how the pages look |
 | 4 runbook read-through, evaluation attached | done 2026-11-28: the evaluation (`evidence/S6-03-evaluation.md`, 5 of 10) and the whole read-through (PR #100: two readers, then a second round on the fixes; the second round's own fixes were not read a third time) |
 | 5 checks green on the exact commit | night 1: green on the branch head `ae4865c`, to be run again on the merge commit. Night 2: open |
 | 6 `main` at that commit by pull request | night 1: PR #101 open, not merged. Night 2: open |
@@ -59,13 +59,12 @@ Retention: the script keeps the 5 newest release folders (plus current and previ
 
 ### The stop point (after which code alone is not a clean way back)
 **On `next`'s code every team decision and every decision by a client person is written with the new "who decided" fields; an item made by a user in the app gets a maker**, and the schedule can write a new event kind. (A decision through an old client link, and an item the folder sync makes for a job with no default maker, keep the old shape.) So the clean window after night 2 ends with the **first such decision or item**, the first submit or recall, the first maker, reviewer or approver set, the first week setting, goal, result or note saved; in practice the minutes between the deploy and the first real use, and a test approval by the team in the smoke crosses it. The runbook (section 5, "Decide first", item 3) gives the read-only counts that tell whether the window is still open; one of them (items with a maker) is taken once right after the deploy as the baseline. After that:
-- A decision row with the new fields: the old code reads rows whole and ignores fields it does not know, and builds a client's answer field by field. Reasoned from the code and from the rehearsal's reads; **not rehearsed with such rows present**.
-- A new event kind (`submitted`, `recalled`, `maker_changed`, `schedule_exception`), a maker, a reviewer on a client, a week setting, a goal, a result or a note: what the old code shows for these is **not known**.
-Past the stop point the choices are: stay on the new code and fix forward (preferred), run the old code and accept what it cannot show, or restore the pre-deploy dump (runbook section 6), which loses everything written since the dump. Only Ahmed decides the restore.
-With everything arriving in one night this matters more than in the four-night form, which is why the second rehearsal is recommended before night 2.
+- **Rehearsed on 2026-11-29** (`evidence/S6-03-rehearsal-2-writes-and-pages.md`): after `next` had submitted, recalled, decided as the team, changed a maker, set a reviewer, saved the week setting, a goal, a result and a note, night 1's release started on that database, answered 1,232 reads with no server error, showed no new column to a client, opened its 50 pages with no script error, accepted a decision of its own, and `next` then started again on top with no status changed. While it runs, the old code ignores the review order, the maker and the goals; nothing is lost from the database.
+- **Still not exercised:** a decision by a client person, a new item or post made through `next`, the `schedule_exception` event, anything with real media files, a second team member. One click that sets a reviewer marks every open item of that client as submitted (17 on the copy), so that client crosses the stop point at once.
+Past the stop point the choices are: stay on the new code and fix forward (preferred); run the old code, which the second rehearsal showed to be workable for the rows above, at the cost of the review order and the new screens while it runs; or restore the pre-deploy dump (runbook section 6), which loses everything written since the dump. Only Ahmed decides the restore.
 
-## Second rehearsal (recommended before night 2; needs Ahmed's approval again)
-On a fresh restored copy (a newer dump than 20 Nov, once the pull works), same terms as the first:
+## Second rehearsal: DONE 2026-11-29 (Ahmed's word "موافق على البروفة"), on the dump of 20 Nov again (no newer copy exists)
+Result in `evidence/S6-03-rehearsal-2-writes-and-pages.md`. What it was asked to do:
 1. What the ticket asked for and the first run did not do: the built web app opened against the copy and walked (Work, a job, the Week, a campaign page with goal and results, the client home and report); the first-start time after the migration.
 2. Writes through `next` on the copy: submit and recall an item, a team decision and a client decision, a maker change, a goal and a result; then start the **old** code on that database and read the same pages and client answers. This is the stop point's question.
 3. Night 1's release (not only `6a28ba3`) as the old code.
@@ -92,13 +91,12 @@ After each night, the same day: the release name, the pre-deploy dump's name, th
 2. **BUILT 2026-11-28: step 0** (PR #101 into `main`, branch `release/step-0-deploy-script`, head `ae4865c`, Ahmed's word "ابني ليلة 0"). **Not merged, not deployed.** The runbook's whole check list is green on that commit (full suite 819 passed, 1 skipped; web 282). The merge needs his word, on the day of night 1, and the list is run again on the merge commit.
 3. **OPEN, Ahmed's: the off-server pull works again.**
 ## Work before night 2
-4. **OPEN, needs his approval: the second rehearsal.**
+4. **DONE 2026-11-29: the second rehearsal** (passed, with its limits written down).
 5. The pull request of `next`'s tip into `main`, its dry run and its whole check list, after night 1 is live.
 
 ## Questions still open for Ahmed
 1. Which night is night 1, and which is night 2? [A day or more between them.]
 2. Who types the deploy command? F-09 removed the host from the script, and this session has never held the host or opened `SERVER.md`. [Ahmed runs the one command in his own terminal and types `deploy`; the session prepares `main`, runs the checks, reads the output he shows, and does the smoke. Alternative: he gives the values to the session for that night in a way he chooses.]
-3. The second rehearsal before night 2? [Yes.]
 4. Night 1 outside the quiet hours? [Possible at his word: it is code only, as step A of plan 1 was.]
 
 ## Not in this plan
