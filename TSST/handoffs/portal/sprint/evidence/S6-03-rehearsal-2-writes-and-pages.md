@@ -40,7 +40,7 @@ Headless Chrome against the local server. Per page only: the document status, th
 | a client decision through "view as client" | **403, "Preview is read only"**: by design. A decision by a client person was therefore **not** exercised (it needs a real client sign-in by email code, and no mail provider is configured). |
 | make a new item | not possible here: the one job that is not a posts job has no folder (404), and a post needs media files |
 
-The runbook's counts after the writes: items with a maker 1; items submitted 18; decisions with "who decided" 1; events of a new kind 22 (`submitted` 19, `maker_changed` 2, `recalled` 1); client settings with a review order 1; week setting rows 1; goals + results + notes 3. **Setting the reviewer marked 17 more items of that client as submitted** (the switch-on's system mark, by design): one click on a client writes many new-shape rows, so the stop point is crossed for that whole client at once.
+The runbook's counts after the writes: items with a maker 1; items submitted 18; decisions with "who decided" 1; events of a new kind 22 (`submitted` 19, `maker_changed` 2, `recalled` 1); client settings with a review order 1; jobs with a default maker 0 (none was set); week setting rows 1; goals + results + notes 3 (so seven of the eight counts rose). **Setting the reviewer marked 17 more items of that client as submitted** (the switch-on's system mark, by design): one click on a client writes many new-shape rows, so the stop point is crossed for that whole client at once.
 After the writes `next` answered 472 team reads and 857 client reads with no 5xx.
 
 ## The old release on the written database (the rollback after real use)
