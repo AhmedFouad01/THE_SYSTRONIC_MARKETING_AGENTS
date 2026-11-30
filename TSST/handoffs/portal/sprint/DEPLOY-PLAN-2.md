@@ -9,7 +9,7 @@ History of this file: written 2026-11-28 as a four-night proposal; checked by an
 | Gate item | State |
 |---|---|
 | 1 Ahmed's word that day | open, per night |
-| 2 a same-day backup | open. **The off-server copy is from 2026-11-20; the pull has not run since 2026-11-21 00:01** |
+| 2 a same-day backup | the pull works again from the Mac (run 2026-11-30 20:06, today's nightly copied and gzip-checked). For night 2 it must run again on that day. The scheduled job on the Windows machine is still not updated |
 | 3 the rehearsal of 036 to 038 | **met except the first-start timing** (two runs: `evidence/S6-03-rehearsal-036-038.md` and `evidence/S6-03-rehearsal-2-writes-and-pages.md`). Done: restore, the three migrations together, the counts, the schema, the old code on the migrated database, the pages opened in a headless browser (errors counted, nothing looked at), writes through `next` and then night 1's release on the written database. Not possible on the Mac: the first-start time (the brand folders are not here). Not done: the suite's database tests on the copy; how the pages look |
 | 4 runbook read-through, evaluation attached | done 2026-11-28: the evaluation (`evidence/S6-03-evaluation.md`, 5 of 10) and the whole read-through (PR #100: two readers, then a second round on the fixes; the second round's own fixes were not read a third time) |
 | 5 checks green on the exact commit | night 1: green on the branch head `ae4865c`, to be run again on the merge commit. Night 2: open |
