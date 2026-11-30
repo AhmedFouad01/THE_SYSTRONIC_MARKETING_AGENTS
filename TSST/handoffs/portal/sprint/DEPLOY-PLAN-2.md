@@ -22,7 +22,7 @@ In the quiet hours (Cairo 01:00 to 06:00, decision 11), with at least a day betw
 
 | Night | `main` becomes | Carries | Migrations | Database after |
 |---|---|---|---|---|
-| **1 (step 0)** | PR #101 merged: `main` + the 8 files of F-09 | the new deploy script, the read-only migration status, the runbook. **Nothing a user sees.** | none | 035 |
+| **1 (step 0)**: **LIVE 2026-11-30 03:38 EET as `6ef3627c8`** | PR #101 merged: `main` + the 8 files of F-09 | the new deploy script, the read-only migration status, the runbook. **Nothing a user sees.** | none | 035 |
 | **2 (the release)** | a new merge of `next`'s tip at that time (today `0177472`) | everything else: F-06, F-07, all of S4, F-08, all of S5, S6 (325 files over night 1's tree) | **036, 037, 038** | 038 |
 
 Checked by a dry run in a throwaway local worktree (2026-11-29; nothing pushed, the worktree is removed): merging `next` (`0177472`, repeated after PR #102 was merged) onto the step-0 branch (`c772275`) is clean and the result is identical to `next`'s tip. If `next` moves before night 2, the dry run is repeated.
