@@ -4,6 +4,7 @@
 Run: python TSST/context/tests/test_bus.py   (never touches the live bus)
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -20,13 +21,16 @@ def setup():
         os.makedirs(os.path.join(bus, d))
     for f in ("bus.py", "runtimes.yaml"):
         shutil.copy(os.path.join(REPO, "TSST", "bus", f), bus)
-    # gemini is retired in the live registry (ADR-004); these protocol tests use it as a generic second runtime
+    # gemini is not an active runtime in the live registry (retired by ADR-004, `pilot` since ADR-005);
+    # these protocol tests use it as a generic second runtime, so its status is set to available here
+    # whatever the live value is
     rp = os.path.join(bus, "runtimes.yaml")
     with open(rp, encoding="utf-8") as fh:
         txt = fh.read()
-    assert "status: retired" in txt
+    txt, n = re.subn(r"(?m)^(gemini:\n(?:[ \t]+.*\n)*?[ \t]+status:)[^\n#]*", r"\1 available", txt)
+    assert n == 1, "runtimes.yaml: no `gemini:` block with a status line"
     with open(rp, "w", encoding="utf-8", newline=NL) as fh:
-        fh.write(txt.replace("status: retired", "status: available"))
+        fh.write(txt)
     os.makedirs(os.path.join(root, "TSST", "context"))
     shutil.copy(os.path.join(REPO, "TSST", "context", "roster.yaml"), os.path.join(root, "TSST", "context"))
     open(os.path.join(bus, "log.tsv"), "w").close()
@@ -192,6 +196,39 @@ def main():
         n1 = len(log_lines())
         expect("second rehash is a no-op", run(R, "rehash", "H-1", "--me", "claude", "--note", "again"), True)
         expect("second rehash logs nothing", "" if len(log_lines()) == n1 else "REFUSED", True)
+        # --- client folders (R48): TSST/brands is not in git, so a clone has none. `check` then lists the
+        # task files that live there as SKIP: not missing, and not passed.
+        run(R, "new", "C-1", "--me", "claude", *NEW, "--kind", "probe", "--to", "gemini", "--write", "docs/c.md")
+        run(R, "claim", "C-1", "--me", "gemini")
+        write(R, "docs/c.md", "client result")
+        run(R, "done", "C-1", "--me", "gemini", "--result", "docs/c.md")
+        cp = os.path.join(R, "TSST/bus/tasks/C-1.yaml")
+        with open(cp, encoding="utf-8") as f:
+            ctxt = f.read()
+        assert "spec: docs/spec.md" in ctxt and ctxt.count("docs/c.md") == 2, ctxt
+        # the same task as it looks when its files are client files
+        write(R, "TSST/bus/tasks/C-1.yaml", ctxt.replace("spec: docs/spec.md", "spec: TSST/brands/acme/brief.md")
+              .replace("docs/c.md", "TSST/brands/acme/out.md"))
+        out = run(R, "check")
+        expect("no client folders: client files are skipped, not failed and not passed",
+               "" if "FAIL C-1:" not in out and "SKIP 2 spec/result files not checked" in out
+               and "2 skipped" in out else "REFUSED", True)
+        expect("no client folders: a new task on a client spec is still refused",
+               run(R, "new", "C-3", "--me", "claude", "--spec", "TSST/brands/acme/brief.md", "--done-when", "d",
+                   "--title", "t", "--kind", "probe", "--write", "docs/c3.md"), False)
+        os.makedirs(os.path.join(R, "TSST", "brands", "acme"))   # a workstation: the folders are there
+        out = run(R, "check")
+        expect("client folders present: nothing is skipped, missing files fail",
+               "" if "SKIP" not in out and "C-1: spec not found" in out and "C-1: result missing" in out
+               else "REFUSED", True)
+        write(R, "TSST/brands/acme/brief.md", "brief")
+        write(R, "TSST/brands/acme/out.md", "client result")
+        out = run(R, "check")
+        expect("client folders present: files are read and pass",
+               "" if "SKIP" not in out and "FAIL C-1:" not in out else "REFUSED", True)
+        write(R, "TSST/brands/acme/out.md", "edited after done")
+        expect("client folders present: an edited client result is flagged",
+               "" if "C-1: result sha256 mismatch" in run(R, "check") else "REFUSED", True)
     finally:
         shutil.rmtree(R, ignore_errors=True)
     print(f"\n{'all bus tests passed' if not FAILS else str(len(FAILS)) + ' FAILED'}")
